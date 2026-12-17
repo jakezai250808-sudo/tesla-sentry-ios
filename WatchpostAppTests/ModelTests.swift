@@ -96,24 +96,4 @@ struct ModelTests {
         #expect(reopened.records.map(\.id) == [second.id])
         #expect(reopened.lastServerID == nil, "The last server was the one forgotten")
     }
-
-    // MARK: Swapping what plays
-
-    @Test func anotherCameraKeepsTheMomentAndThePlayState() {
-        let playing = PlaybackModel.swapStart(playedOut: false, wasPlaying: true, hadNothing: false, at: 7.5)
-        #expect(playing.startAt == 7.5 && playing.autoplay)
-        let paused = PlaybackModel.swapStart(playedOut: false, wasPlaying: false, hadNothing: false, at: 7.5)
-        #expect(paused.startAt == 7.5 && !paused.autoplay)
-    }
-
-    @Test func afterTheMinutePlayedOutTheNextFileStartsOverAndPlays() {
-        // The playhead is at the end: a fresh file sought there shows nothing.
-        let start = PlaybackModel.swapStart(playedOut: true, wasPlaying: false, hadNothing: false, at: 12)
-        #expect(start.startAt == 0 && start.autoplay)
-    }
-
-    @Test func theFirstFileAfterAMinuteWithoutOnePlays() {
-        let start = PlaybackModel.swapStart(playedOut: false, wasPlaying: false, hadNothing: true, at: 0)
-        #expect(start.startAt == 0 && start.autoplay)
-    }
 }

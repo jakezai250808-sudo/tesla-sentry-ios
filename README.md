@@ -1,9 +1,9 @@
 # Watchpost
 
-Native iPhone client for [tesla-sentry-f50](https://github.com/baicyber/tesla-sentry-f50), the
+Native iPhone and iPad client for [tesla-sentry-f50](https://github.com/baicyber/tesla-sentry-f50), the
 self-hosted Tesla Sentry and dashcam viewer. It talks only to the server you run yourself: you
 type its address and the admin password, and Watchpost lists your events, plays them with the
-driving telemetry, and exports watermarked clips to share.
+driving telemetry, and exports clips to share.
 
 简体中文说明见 [README.zh-Hans.md](README.zh-Hans.md).
 
@@ -13,13 +13,13 @@ driving telemetry, and exports watermarked clips to share.
   saved on the device so you can switch between servers.
 - **Events** grouped by day, with category, date and reason filters, and the server's storage
   summary.
-- **Playback** of each one-minute clip, switching between the cameras the event recorded — front,
-  rear, the two B-pillar cameras and the two fender cameras (a car with four cameras shows four):
-  play and pause, jump ten seconds, a scrubber with the trigger marked, full screen. Speed, gear,
-  brake, throttle, steering angle and turn signals follow the playhead. A value the recording does
-  not contain is shown as “—”, never as a made-up zero.
-- **Export and share**: one minute, one camera, with the watermark the server burns in, in the
-  quality you pick. The finished file goes out through the system share sheet.
+- **Multi-camera playback** in a synchronized four- or six-camera grid, a main view with live
+  thumbnails, or a zoomable full-screen view. One event timeline marks recording gaps and known
+  Sentry triggers. Jump back to ten seconds before a trigger, step by 5 or 15 seconds, or change
+  playback speed. Telemetry follows the playhead; values the recording does not contain stay blank.
+- **Export and share** a trimmed range from one camera or a multi-camera layout. Watchpost composes
+  the video on the device with optional timestamps and camera labels. Save to Photos or use the
+  system share sheet. Server export is still available for a single whole clip with its watermark.
 - **Demo mode** with sample footage drawn entirely from code, plus one real recording: twenty
   seconds of a drive from a public data set, its six cameras already composed into one picture. It
   is marked “Real recording” and credited on screen, and cannot be switched between cameras. A “Demo
@@ -36,11 +36,11 @@ is given by position.
 
 - A tesla-sentry-f50 server of your own, with its address and admin password.
 - To build: Xcode 26 or newer (built and tested with Xcode 27.1). The app runs on iOS 18.0 or
-  later, on iPhone.
+  later, on iPhone and iPad.
 
 ## Run it
 
-Open `WatchpostApp.xcodeproj`, choose the `WatchpostApp` scheme and an iPhone simulator, and
+Open `WatchpostApp.xcodeproj`, choose the `WatchpostApp` scheme and an iPhone or iPad simulator, and
 press ⌘R. On the connect screen, choose **Try demo** to look around without a server.
 
 From a terminal, with a simulator already booted:

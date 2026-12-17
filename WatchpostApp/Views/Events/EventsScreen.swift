@@ -3,6 +3,7 @@ import UIKit
 
 /// The root of the demo and server modes. The app's NavigationStack is owned by RootView.
 struct EventsScreen: View {
+    var select: ((RecordedEvent) -> Void)?
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showServers = false
@@ -478,7 +479,7 @@ struct EventsScreen: View {
     private func rows(_ events: [RecordedEvent], compact: Bool) -> some View {
         VStack(spacing: 0) {
             ForEach(events) { event in
-                EventRow(event: event, compact: compact)
+                EventRow(event: event, compact: compact, select: select)
                 if event.id != events.last?.id {
                     EventRowSeparator(compact: compact)
                 }

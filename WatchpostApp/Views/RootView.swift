@@ -1,11 +1,13 @@
 import SwiftUI
+import UIKit
 
-/// The app's one navigation stack. Its root is where the app is: the connect
-/// screen, or the events screen of the demo or of a server. An event pushes
-/// the playback screen onto the same stack.
+/// Event playback pushes onto a stack on compact screens and opens in the detail column on iPad.
 struct RootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var model: AppModel
     @State private var path: [RecordedEvent] = []
+    @State private var splitVisibility: NavigationSplitViewVisibility = .automatic
+    @State private var savedSplitVisibility: NavigationSplitViewVisibility?
 
     /// The app makes its own model. A test hands in one that is already set up.
     init(model: AppModel = AppModel()) {
@@ -13,11 +15,28 @@ struct RootView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            root
-                .navigationDestination(for: RecordedEvent.self) { event in
-                    PlaybackScreen(event: event)
+        Group {
+            if UIDevice.current.userInterfaceIdiom == .pad, horizontalSizeClass == .regular, model.mode != .connect {
+                NavigationSplitView(columnVisibility: $splitVisibility) {
+                    EventsScreen { path = [$0] }
+                        .navigationSplitViewColumnWidth(min: 260, ideal: 310, max: 385)
+                } detail: {
+                    NavigationStack {
+                        if let event = path.last {
+                            PlaybackScreen(event: event, onFullscreenChange: showFullscreen).id(event.id)
+                        } else {
+                            ContentUnavailableView("Select an event", systemImage: "video")
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Color.canvas)
+                        }
+                    }
                 }
+                .navigationSplitViewStyle(.balanced)
+            } else {
+                NavigationStack(path: $path) {
+                    root.navigationDestination(for: RecordedEvent.self) { event in PlaybackScreen(event: event) }
+                }
+            }
         }
         .environment(model)
         .tint(.action)
@@ -38,6 +57,16 @@ struct RootView: View {
             ReconnectSheet()
                 .environment(model)
                 .tint(.action)
+        }
+    }
+
+    private func showFullscreen(_ fullscreen: Bool) {
+        if fullscreen, savedSplitVisibility == nil {
+            savedSplitVisibility = splitVisibility
+            splitVisibility = .detailOnly
+        } else if !fullscreen, let savedSplitVisibility {
+            splitVisibility = savedSplitVisibility
+            self.savedSplitVisibility = nil
         }
     }
 

@@ -111,6 +111,7 @@ protocol ClipSource: Sendable {
     func imageData(for request: MediaRequest) async throws -> Data
 
     func playbackPlan(for video: ClipVideo, quality: Quality) async throws -> PlaybackPlan
+    func localOriginal(for video: ClipVideo, to destination: URL) async throws -> URL?
     func telemetry(for video: ClipVideo) async throws -> TelemetryOutcome
 
     /// Whether a watermarked file can be made right now. Throws when the
@@ -129,6 +130,12 @@ protocol ClipSource: Sendable {
 
 extension ClipSource {
     func detailedEvent(_ event: RecordedEvent) async throws -> RecordedEvent { event }
+
+    func localOriginal(for video: ClipVideo, to destination: URL) async throws -> URL? {
+        let url = try await playbackPlan(for: video, quality: .original).initial.url
+        guard url.isFileURL else { throw ExportFailure.network }
+        return url
+    }
 
     /// The name the exported file gets: `<event>_<camera>.mp4`, plus `_<clip>` when the minute
     /// shown is not the one the event is named after. A clip is named by its minute, as the server

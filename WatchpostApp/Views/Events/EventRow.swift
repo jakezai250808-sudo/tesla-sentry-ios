@@ -4,6 +4,7 @@ import SwiftUI
 struct EventRow: View {
     let event: RecordedEvent
     var compact = false
+    var select: ((RecordedEvent) -> Void)?
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -31,18 +32,12 @@ struct EventRow: View {
     }
 
     var body: some View {
-        NavigationLink(value: event) {
-            Group {
-                if dynamicTypeSize.isAccessibilitySize {
-                    verticalContent
-                } else {
-                    horizontalContent
-                }
+        Group {
+            if let select {
+                Button { select(event) } label: { rowLabel }
+            } else {
+                NavigationLink(value: event) { rowLabel }
             }
-            .padding(.horizontal, Metrics.side)
-            .padding(.vertical, 16)
-            .frame(minHeight: Metrics.rowMinHeight)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -50,6 +45,17 @@ struct EventRow: View {
         .accessibilityHint("Opens the event")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("events.row.\(event.id)")
+    }
+
+    private var rowLabel: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize { verticalContent }
+            else { horizontalContent }
+        }
+        .padding(.horizontal, Metrics.side)
+        .padding(.vertical, 16)
+        .frame(minHeight: Metrics.rowMinHeight)
+        .contentShape(Rectangle())
     }
 
     private var horizontalContent: some View {

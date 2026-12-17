@@ -10,6 +10,7 @@ struct ExportSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var detent: PresentationDetent = .medium
+    @State private var saving = false
 
     var body: some View {
         NavigationStack {
@@ -51,11 +52,13 @@ struct ExportSheet: View {
                     }
                     .accessibilityLabel("Cancel")
                     .accessibilityIdentifier("export.close")
+                    .disabled(saving)
                 }
             }
         }
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(saving)
         .task { await export.open() }
         .onChange(of: export.phase, initial: true) { _, phase in
             detent = Self.detent(for: phase)
@@ -242,11 +245,13 @@ struct ExportSheet: View {
                 .foregroundStyle(Color.labelPrimary)
 
             if let url = export.fileURL {
+                if export.event.isRealSample { PhotosExportButton(url: url, saving: $saving).id(url) }
                 ShareLink(item: url) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("export.share")
+                .disabled(saving)
             }
 
             Button {
@@ -256,6 +261,7 @@ struct ExportSheet: View {
             }
             .buttonStyle(PlainActionButtonStyle())
             .accessibilityIdentifier("export.done")
+            .disabled(saving)
         }
     }
 

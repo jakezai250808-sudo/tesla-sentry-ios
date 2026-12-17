@@ -12,17 +12,6 @@
         }
       }
     },
-    " picture" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画面"
-          }
-        }
-      }
-    },
     " · " : {
       "extractionState" : "manual",
       "localizations" : {
@@ -188,6 +177,17 @@
         }
       }
     },
+    "Allow photo additions in Settings to save here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统设置中允许添加照片后再保存。"
+          }
+        }
+      }
+    },
     "App Store transaction number" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -221,13 +221,46 @@
         }
       }
     },
-    "Back 10 seconds" : {
+    "Around trigger: 30s" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "后退10秒"
+            "value" : "触发周边 30 秒"
+          }
+        }
+      }
+    },
+    "Around trigger: 60s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "触发周边 60 秒"
+          }
+        }
+      }
+    },
+    "Back 15 seconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后退 15 秒"
+          }
+        }
+      }
+    },
+    "Back 5 seconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后退 5 秒"
           }
         }
       }
@@ -265,6 +298,61 @@
         }
       }
     },
+    "Buffering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缓冲中"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜头"
+          }
+        }
+      }
+    },
+    "Camera count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜头数量"
+          }
+        }
+      }
+    },
+    "Camera direction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜头方位"
+          }
+        }
+      }
+    },
+    "Camera labels" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜头方位标签"
+          }
+        }
+      }
+    },
     "Can't play this clip" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -298,6 +386,17 @@
         }
       }
     },
+    "Cancelling…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在取消…"
+          }
+        }
+      }
+    },
     "Category" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -320,6 +419,17 @@
         }
       }
     },
+    "Clip %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片段 %lld / %lld"
+          }
+        }
+      }
+    },
     "Close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -327,6 +437,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
+          }
+        }
+      }
+    },
+    "Compositing on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在本机合成"
           }
         }
       }
@@ -426,6 +547,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "事件载入失败。"
+          }
+        }
+      }
+    },
+    "Couldn't save to Photos." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存到相册。"
           }
         }
       }
@@ -639,6 +771,28 @@
         }
       }
     },
+    "Entire event" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整段事件"
+          }
+        }
+      }
+    },
+    "Estimated output size" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计输出尺寸"
+          }
+        }
+      }
+    },
     "Events" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -668,6 +822,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导出并分享"
+          }
+        }
+      }
+    },
+    "Export current clip on server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由服务器导出当前片段"
           }
         }
       }
@@ -727,6 +892,17 @@
         }
       }
     },
+    "Focus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主副焦点"
+          }
+        }
+      }
+    },
     "Footage: Tesla FSD Drive (5 min, 6 cameras), published by cfahlgren1" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -738,13 +914,24 @@
         }
       }
     },
-    "Forward 10 seconds" : {
+    "Forward 15 seconds" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前进10秒"
+            "value" : "前进 15 秒"
+          }
+        }
+      }
+    },
+    "Forward 5 seconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前进 5 秒"
           }
         }
       }
@@ -789,6 +976,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "生成视频"
+          }
+        }
+      }
+    },
+    "Grid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网格全景"
           }
         }
       }
@@ -855,6 +1053,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近一次打赏"
+          }
+        }
+      }
+    },
+    "Layout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "布局"
           }
         }
       }
@@ -937,6 +1146,28 @@
         }
       }
     },
+    "Mirror rear and repeater views" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜像后视与前翼画面"
+          }
+        }
+      }
+    },
+    "Missing footage stays black in the export." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出视频中的缺失画面将保留为黑色。"
+          }
+        }
+      }
+    },
     "More" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -959,13 +1190,24 @@
         }
       }
     },
-    "Next clip" : {
+    "Multi-camera" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一段"
+            "value" : "多镜头"
+          }
+        }
+      }
+    },
+    "Multi-camera layout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多镜头布局"
           }
         }
       }
@@ -1014,17 +1256,6 @@
         }
       }
     },
-    "No footage from this camera in this minute" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这一分钟没有这一路的画面"
-          }
-        }
-      }
-    },
     "No preview" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1065,17 +1296,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有可恢复的打赏记录。"
-          }
-        }
-      }
-    },
-    "Not connected to the server" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未连接到服务器"
           }
         }
       }
@@ -1179,6 +1399,17 @@
         }
       }
     },
+    "Output resolution" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输出分辨率"
+          }
+        }
+      }
+    },
     "Pause" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1201,13 +1432,24 @@
         }
       }
     },
-    "Playing %@; %@ is being prepared" : {
+    "Playback options" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在播放%@，正在准备%@"
+            "value" : "回放选项"
+          }
+        }
+      }
+    },
+    "Playback speed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放速度"
           }
         }
       }
@@ -1234,13 +1476,13 @@
         }
       }
     },
-    "Previous clip" : {
+    "Preparing footage %lld of %lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上一段"
+            "value" : "正在准备素材 %lld / %lld"
           }
         }
       }
@@ -1263,6 +1505,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清晰度"
+          }
+        }
+      }
+    },
+    "Ready to play" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可播放"
           }
         }
       }
@@ -1388,6 +1641,17 @@
         }
       }
     },
+    "Reset zoom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置缩放"
+          }
+        }
+      }
+    },
     "Restore purchases" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1439,6 +1703,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右前翼"
+          }
+        }
+      }
+    },
+    "Save to Photos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到相册"
           }
         }
       }
@@ -1509,6 +1784,17 @@
         }
       }
     },
+    "Saved to Photos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存到相册"
+          }
+        }
+      }
+    },
     "See the recordings on your own server." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1516,6 +1802,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看自己服务器上的录像。"
+          }
+        }
+      }
+    },
+    "Select an event" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择一个事件"
+          }
+        }
+      }
+    },
+    "Selected four" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四镜精选"
           }
         }
       }
@@ -1641,6 +1949,17 @@
         }
       }
     },
+    "Show or hide playback controls" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示或隐藏回放控制"
+          }
+        }
+      }
+    },
     "Show password" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1685,6 +2004,17 @@
         }
       }
     },
+    "Single camera" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单镜头"
+          }
+        }
+      }
+    },
     "Six camera views · %lld seconds" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1692,6 +2022,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "六路画面 · %lld 秒"
+          }
+        }
+      }
+    },
+    "Source-sized" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原画尺寸"
           }
         }
       }
@@ -1872,6 +2213,17 @@
         }
       }
     },
+    "The server exports one whole camera clip with its own watermark." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器导出单路完整片段，并添加自身水印。"
+          }
+        }
+      }
+    },
     "The server's certificate is not trusted. Check the address or the certificate." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1890,17 +2242,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台服务器上的登录已失效。"
-          }
-        }
-      }
-    },
-    "This clip is no longer available" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这段录像已不可用"
           }
         }
       }
@@ -1938,17 +2279,6 @@
         }
       }
     },
-    "This sample recording can't be played." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这段示例录像无法播放。"
-          }
-        }
-      }
-    },
     "This server is not compatible yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1967,6 +2297,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这段视频将六路画面分格显示，无法切换单个镜头。"
+          }
+        }
+      }
+    },
+    "Timestamp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间戳"
           }
         }
       }
@@ -2037,24 +2378,46 @@
         }
       }
     },
-    "Trigger" : {
+    "Trigger -10s" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "触发"
+            "value" : "触发前 10 秒"
           }
         }
       }
     },
-    "Trigger camera not available. Opened %@ instead." : {
+    "Trim end" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "触发画面不可用，已打开%@"
+            "value" : "裁剪终点"
+          }
+        }
+      }
+    },
+    "Trim range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁剪区间"
+          }
+        }
+      }
+    },
+    "Trim start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁剪起点"
           }
         }
       }
@@ -2066,17 +2429,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再试一次"
-          }
-        }
-      }
-    },
-    "Try another quality" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可试试其他清晰度"
           }
         }
       }
@@ -2297,17 +2649,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂无画面"
-          }
-        }
-      }
-    },
-    "of" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共"
           }
         }
       }

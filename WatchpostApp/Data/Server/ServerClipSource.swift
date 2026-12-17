@@ -105,6 +105,13 @@ final class ServerClipSource: ClipSource {
 
     // MARK: Playback
 
+    func localOriginal(for video: ClipVideo, to destination: URL) async throws -> URL? {
+        let response = try await session.download(session.request(ServerPath.path(video.path)), to: destination) { _, _ in }
+        if response.status == 404 { return nil }
+        guard response.status == 200 else { throw Self.httpFailure(response) }
+        return destination
+    }
+
     func playbackPlan(for video: ClipVideo, quality: Quality) async throws -> PlaybackPlan {
         let headers = session.mediaHeaders
         let original = PlaybackAsset(url: Self.url(session, ServerPath.path(video.path)), quality: .original, headers: headers)

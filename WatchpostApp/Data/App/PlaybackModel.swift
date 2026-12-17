@@ -1,439 +1,433 @@
 import AVFoundation
-import CoreMedia
 import Foundation
 import Observation
-
-/// Why nothing can be shown for a clip.
-enum PlaybackProblem: Equatable {
-    /// The server no longer has the clip: it was cleaned up since the list was loaded.
-    case removed
-    /// The file is there but cannot be played (a codec the phone cannot decode, a server error).
-    case cannotPlay
-}
 
 @MainActor
 @Observable
 final class PlaybackModel {
-    /// Where a person left an event, so opening it again goes back there.
-    private static var leftOff: [String: (group: Int, camera: Camera, time: TimeInterval, at: Date)] = [:]
+    enum Tile: Equatable { case missing, buffering, failed, ready }
+
+    private struct Bookmark: Hashable {
+        let source: SourceIdentity
+        let event: String
+    }
+
+    private static var leftOff: [Bookmark: (camera: Camera, time: TimeInterval, date: Date)] = [:]
 
     let source: any ClipSource
-    /// The event as the list knows it, then with the clip lengths once the server told them.
     private(set) var event: RecordedEvent
-    let player = AVPlayer()
-
-    private(set) var groupIndex: Int
+    private(set) var timeline: EventTimeline
     private(set) var camera: Camera
-    /// The quality asked for; kept per server by whoever made this model.
     private(set) var quality: Quality
-    /// What is really on screen.
-    private(set) var playingQuality: Quality = .original
-    /// The file playing is the original while the server makes the quality that was asked for.
-    private(set) var waitingForQuality = false
-    /// The server said it cannot make the asked-for quality; playback stays on what it has.
-    private(set) var qualityUnavailable = false
-
+    private(set) var groupIndex = 0
     private(set) var currentTime: TimeInterval = 0
-    private(set) var duration: TimeInterval = 0
     private(set) var isPlaying = false
-    private(set) var isBuffering = false
     private(set) var ended = false
-    private(set) var problem: PlaybackProblem?
-    /// The camera that triggered the event has no footage; this event opens on another camera.
-    private(set) var triggerCameraMissing = false
-    private(set) var videoSize: CGSize?
-
+    private(set) var rate: Float = 1
+    private(set) var tiles: [Camera: Tile] = [:]
     private(set) var telemetry = TelemetryState.loading
-    /// The readings for the moment on screen; nil when nothing was recorded near it.
     private(set) var sample: TelemetrySample?
-
-    /// Called when the person picks another quality, so the app remembers it for this server.
+    private(set) var waitingForQuality: Camera?
+    private(set) var unavailableQuality: Camera?
+    private(set) var actualQuality: [Camera: Quality] = [:]
     var onQualityChosen: ((Quality) -> Void)?
 
-    private var export: ExportModel?
-
-    private var statusObservation: NSKeyValueObservation?
-    private var timeControlObservation: NSKeyValueObservation?
-    private var itemObservation: NSKeyValueObservation?
-    private var timeObserver: Any?
-    private var endObserver: NSObjectProtocol?
-    private var loadTask: Task<Void, Never>?
-    private var telemetryTask: Task<Void, Never>?
-    private var generation = 0
+    private let players: [Camera: AVPlayer]
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var telemetryTask: Task<Void, Never>?
+    @ObservationIgnored private var upgradeTask: Task<Void, Never>?
+    @ObservationIgnored private var clockTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var pendingSeeks: [Camera: UUID] = [:]
+    @ObservationIgnored private var loading: Set<Camera> = []
+    @ObservationIgnored private var failed: Set<Camera> = []
+    @ObservationIgnored private var measured: [Int: TimeInterval] = [:]
+    @ObservationIgnored private var leader: Camera?
+    @ObservationIgnored private var joined: Set<Camera> = []
+    @ObservationIgnored private var lastCorrection: TimeInterval = 0
+    @ObservationIgnored private var export: ExportModel?
 
     init(event: RecordedEvent, source: any ClipSource, preferredQuality: Quality) {
         self.event = event
         self.source = source
         self.quality = preferredQuality
-        let trigger = event.trigger
-        groupIndex = trigger.groupIndex
-        camera = trigger.camera
-        triggerCameraMissing = trigger.cameraMissing
-        player.actionAtItemEnd = .pause
-        observePlayer()
+        timeline = EventTimeline(event: event)
+        camera = event.trigger.camera
+        players = Dictionary(uniqueKeysWithValues: Camera.allCases.map { camera in
+            let player = AVPlayer()
+            player.actionAtItemEnd = .pause
+            player.automaticallyWaitsToMinimizeStalling = false
+            return (camera, player)
+        })
     }
 
     isolated deinit {
-        if let timeObserver { player.removeTimeObserver(timeObserver) }
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-    }
-
-    // MARK: What is on screen
-
-    var group: ClipGroup? { event.groups.indices.contains(groupIndex) ? event.groups[groupIndex] : nil }
-
-    var video: ClipVideo? { group?.video(for: camera) }
-
-    /// There is a file to play but nothing is in the player: a load was cut short, or the player was cleared.
-    var isUnloaded: Bool { video != nil && problem == nil && player.currentItem == nil }
-
-    /// Cameras with footage in the minute being played, in switcher order.
-    var groupCameras: [Camera] { group?.cameras ?? [] }
-
-    /// Every camera of the event, for the switcher; ones without footage in this minute are disabled.
-    var eventCameras: [Camera] { event.cameras }
-
-    var hasPreviousGroup: Bool { groupIndex > 0 }
-    var hasNextGroup: Bool { groupIndex + 1 < event.groups.count }
-
-    /// Where the trigger is in this minute, when the event's own timestamp falls here.
-    var triggerOffset: TimeInterval? {
-        let trigger = event.trigger
-        return trigger.isExact && trigger.groupIndex == groupIndex ? trigger.offset : nil
-    }
-
-    var reason: ReasonLabel { TriggerReasons.label(for: event.meta.reason) }
-
-    /// The export for the clip on screen. Kept while the same clip is on screen, so
-    /// closing the export sheet and opening it again finds the same job.
-    func exportModel() -> ExportModel? {
-        guard let video else { return nil }
-        if let export, export.video == video, export.quality == quality { return export }
-        let model = ExportModel(source: source, event: event, video: video, quality: quality)
-        export = model
-        return model
-    }
-
-    // MARK: Opening
-
-    /// Opens the event on its trigger, or where the person left off a moment ago.
-    func open() async {
-        let detailed = (try? await source.detailedEvent(event)) ?? event
-        guard !Task.isCancelled else { return }
-        event = detailed
-
-        let trigger = detailed.trigger
-        triggerCameraMissing = trigger.cameraMissing
-        var start = trigger.playbackStart
-        groupIndex = trigger.groupIndex
-        camera = trigger.camera
-        // Back to an event just left: same minute, same camera, where it stopped.
-        if let leftOff = Self.leftOff[event.id], Date().timeIntervalSince(leftOff.at) < 900,
-           detailed.groups.indices.contains(leftOff.group), detailed.groups[leftOff.group].video(for: leftOff.camera) != nil {
-            groupIndex = leftOff.group
-            camera = leftOff.camera
-            start = leftOff.time
-            triggerCameraMissing = false
-        }
-        Self.leftOff[event.id] = nil
-        await load(startAt: start, autoplay: true)
-    }
-
-    /// Called when the screen goes away: remembers the spot and stops everything.
-    func close() {
-        if !ended, currentTime > 1, currentTime < max(duration - 1, 0) {
-            Self.leftOff[event.id] = (groupIndex, camera, currentTime, Date())
-        }
-        stop()
-    }
-
-    func stop() {
-        generation += 1
+        clockTask?.cancel()
         loadTask?.cancel()
         telemetryTask?.cancel()
-        player.pause()
-        player.replaceCurrentItem(with: nil)
+        upgradeTask?.cancel()
     }
 
-    // MARK: Changing what plays
+    var group: ClipGroup? { event.groups.indices.contains(groupIndex) ? event.groups[groupIndex] : nil }
+    var video: ClipVideo? { group?.video(for: camera) }
+    var localTime: TimeInterval { max(0, currentTime - (segment?.start ?? 0)) }
+    var reason: ReasonLabel { TriggerReasons.label(for: event.meta.reason) }
+    var stageCameras: [Camera] { event.isRealSample ? event.cameras : CameraLayout.grid(for: event.cameras).flatMap { $0 } }
+    private var segment: EventTimeline.Segment? { timeline.segments.first { $0.index == groupIndex } }
 
-    /// Another camera of the minute being played, at the same moment and the same play state.
-    /// Once the minute has played out, or when the minute had no file for the camera before, the
-    /// other camera starts from the beginning and plays.
-    func select(_ camera: Camera) {
-        guard camera != self.camera, let group, group.video(for: camera) != nil else { return }
-        let start = Self.swapStart(playedOut: ended, wasPlaying: isPlaying, hadNothing: video == nil, at: currentTime)
-        self.camera = camera
-        swapFile(startAt: start.startAt, autoplay: start.autoplay)
-    }
+    func player(for camera: Camera) -> AVPlayer? { players[camera] }
 
-    func select(quality: Quality) {
-        guard quality != self.quality else { return }
-        self.quality = quality
-        onQualityChosen?(quality)
-        let start = Self.swapStart(playedOut: ended, wasPlaying: isPlaying, hadNothing: false, at: currentTime)
-        swapFile(startAt: start.startAt, autoplay: start.autoplay)
-    }
-
-    func goToPreviousGroup() { moveTo(groupIndex - 1) }
-    func goToNextGroup() { moveTo(groupIndex + 1) }
-
-    private func moveTo(_ index: Int) {
-        guard event.groups.indices.contains(index) else { return }
-        let start = Self.swapStart(playedOut: ended, wasPlaying: isPlaying, hadNothing: false, at: 0)
-        groupIndex = index
-        // The camera stays as chosen. A minute without it says so on screen; the other cameras are one tap away.
-        swapFile(startAt: start.startAt, autoplay: start.autoplay)
-    }
-
-    /// Where the file swapped in for another one starts, and whether it plays at once.
-    /// Normally the same moment and the same play state. Once the minute has played out the
-    /// playhead sits at its very end, where a fresh file has nothing left to show, so that one
-    /// starts over and plays, as Replay does. The first file after a minute without one plays too.
-    nonisolated static func swapStart(playedOut: Bool, wasPlaying: Bool, hadNothing: Bool, at time: TimeInterval)
-        -> (startAt: TimeInterval, autoplay: Bool) {
-        if playedOut || hadNothing { return (0, true) }
-        return (time, wasPlaying)
-    }
-
-    private func swapFile(startAt time: TimeInterval, autoplay: Bool) {
-        loadTask?.cancel()
-        Task { await load(startAt: time, autoplay: autoplay) }
-    }
-
-    func seek(to time: TimeInterval) {
-        let clamped = min(max(time, 0), duration > 0 ? duration : time)
-        ended = false
-        player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600),
-                    toleranceBefore: CMTime(seconds: 0.1, preferredTimescale: 600),
-                    toleranceAfter: CMTime(seconds: 0.1, preferredTimescale: 600))
-    }
-
-    func skip(_ seconds: TimeInterval) { seek(to: currentTime + seconds) }
-
-    func togglePlay() {
-        if isPlaying {
-            player.pause()
-        } else {
-            if ended { ended = false; player.seek(to: .zero) }
-            player.play()
+    func open() async {
+        let revision = generation
+        let detailed = (try? await source.detailedEvent(event)) ?? event
+        guard !Task.isCancelled, revision == generation else { return }
+        event = detailed
+        timeline = EventTimeline(event: detailed)
+        let key = Bookmark(source: source.identity, event: event.id)
+        let stored = Self.leftOff.removeValue(forKey: key)
+        let bookmark = stored.flatMap { Date().timeIntervalSince($0.date) < 900 ? $0 : nil }
+        let start = bookmark?.time ?? timeline.leadIn ?? 0
+        guard let position = timeline.position(at: start) else { return }
+        camera = bookmark?.camera ?? timeline.triggerCamera ?? detailed.trigger.camera
+        if detailed.groups[position.segment.index].video(for: camera) == nil {
+            camera = detailed.groups[position.segment.index].cameras.first ?? camera
         }
-    }
-
-    func replay() {
-        ended = false
-        player.seek(to: .zero)
-        player.play()
-    }
-
-    func retry() {
-        swapFile(startAt: currentTime, autoplay: true)
-    }
-
-    // MARK: Loading
-
-    private func load(startAt time: TimeInterval, autoplay: Bool) async {
-        generation += 1
-        let myGeneration = generation
-        loadTask?.cancel()
-        guard let video else {
-            // Nothing was recorded for this camera in this minute.
-            player.replaceCurrentItem(with: nil)
-            problem = nil
-            ended = false
-            waitingForQuality = false
-            qualityUnavailable = false
-            duration = 0
-            currentTime = 0
-            videoSize = nil
-            isPlaying = false
-            isBuffering = false
-            telemetry = .none
-            sample = nil
-            return
-        }
-        problem = nil
-        ended = false
-        waitingForQuality = false
-        qualityUnavailable = false
-        videoSize = nil
-        loadTelemetry(for: video, generation: myGeneration)
-
-        let requested = quality
-        let plan: PlaybackPlan
-        do {
-            plan = try await source.playbackPlan(for: video, quality: requested)
-        } catch {
-            guard myGeneration == generation, !Task.isCancelled else { return }
-            problem = Self.problem(for: error)
-            return
-        }
-        guard myGeneration == generation, !Task.isCancelled else { return }
-        duration = video.duration ?? duration
-        currentTime = time
-        playingQuality = plan.initial.quality
-        waitingForQuality = plan.initial.quality != requested
-
-        let item = Self.makeItem(plan.initial)
-        observe(item)
-        player.replaceCurrentItem(with: item)
-        if time > 0 {
-            await seekNear(time)
-            guard myGeneration == generation else { return }
-        }
-        if autoplay { player.play() }
-        follow(plan, generation: myGeneration)
-    }
-
-    /// Puts the playhead at `time` on the file just given to the player. Without a tolerance the
-    /// player may land on the keyframe before it, seconds earlier in a long group of pictures.
-    private func seekNear(_ time: TimeInterval) async {
-        _ = await player.seek(to: CMTime(seconds: time, preferredTimescale: 600),
-                              toleranceBefore: CMTime(seconds: 0.1, preferredTimescale: 600),
-                              toleranceAfter: CMTime(seconds: 0.1, preferredTimescale: 600))
-    }
-
-    /// Swaps in the quality that was asked for once the server has it, at the same moment.
-    private func follow(_ plan: PlaybackPlan, generation myGeneration: Int) {
-        guard plan.initial.quality != plan.requested else { return }
-        loadTask = Task { [weak self] in
-            for await upgrade in plan.upgrades {
-                guard let self, myGeneration == self.generation else { break }
-                switch upgrade {
-                case .preparing:
-                    self.waitingForQuality = true
-                case .ready(let asset):
-                    self.waitingForQuality = false
-                    await self.replace(with: asset, quality: plan.requested, generation: myGeneration)
-                case .unavailable:
-                    self.waitingForQuality = false
-                    self.qualityUnavailable = true
-                }
+        isPlaying = true
+        load(position)
+        clockTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(125))
+                guard !Task.isCancelled, self != nil else { return }
+                self?.tick()
             }
         }
     }
 
-    private func replace(with asset: PlaybackAsset, quality: Quality, generation myGeneration: Int) async {
-        let time = currentTime
-        // A minute that played out while the server was working stays played out, on the better file.
-        let resume = isPlaying && !ended
-        let item = Self.makeItem(asset)
-        observe(item)
-        player.replaceCurrentItem(with: item)
-        playingQuality = quality
-        if time > 0 {
-            await seekNear(time)
-            guard myGeneration == generation else { return }
+    func close() {
+        if !ended, currentTime > 1, currentTime < timeline.duration - 1 {
+            Self.leftOff[Bookmark(source: source.identity, event: event.id)] = (camera, currentTime, Date())
         }
-        if resume { player.play() }
+        generation += 1
+        clockTask?.cancel()
+        loadTask?.cancel()
+        telemetryTask?.cancel()
+        upgradeTask?.cancel()
+        pause()
+        for player in players.values { player.replaceCurrentItem(with: nil) }
     }
 
-    private static func makeItem(_ asset: PlaybackAsset) -> AVPlayerItem {
-        let urlAsset = AVURLAsset(url: asset.url, options: ["AVURLAssetHTTPHeaderFieldsKey": asset.headers])
-        return AVPlayerItem(asset: urlAsset)
+    func select(_ camera: Camera) {
+        guard camera != self.camera, event.cameras.contains(camera) else { return }
+        self.camera = camera
+        updateAudio()
+        retryTelemetry()
     }
 
-    private static func problem(for error: Error) -> PlaybackProblem {
-        let nsError = error as NSError
-        // AVFoundation reports an HTTP 404 as -12938; a file that is gone also comes as "file does not exist".
-        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorFileDoesNotExist { return .removed }
-        if nsError.domain == "AVFoundationErrorDomain" && nsError.code == -12938 { return .removed }
-        if nsError.domain == "CoreMediaErrorDomain" && nsError.code == -12889 { return .removed }
-        return .cannotPlay
+    func select(quality: Quality) {
+        guard let position = timeline.position(at: currentTime),
+              self.quality != quality || actualQuality[camera] != quality else { return }
+        self.quality = quality
+        onQualityChosen?(quality)
+        load(position)
     }
 
-    // MARK: Telemetry
+    func setRate(_ rate: Float) {
+        guard [0.5, 1, 2, 4].contains(rate), self.rate != rate else { return }
+        freezePlayers()
+        self.rate = rate
+        tick()
+    }
+
+    func seek(to time: TimeInterval, backwards: Bool = false) {
+        guard let position = timeline.position(at: time, backwards: backwards) else { return }
+        ended = position.time >= timeline.duration
+        if ended { pause() }
+        if position.segment.index != groupIndex {
+            load(position)
+        } else {
+            freezePlayers()
+            currentTime = position.time
+            for camera in stageCameras { positionPlayer(camera) }
+            refreshSample()
+        }
+    }
+
+    func skip(_ seconds: TimeInterval) { seek(to: currentTime + seconds, backwards: seconds < 0) }
+
+    func jumpBeforeTrigger() {
+        guard let time = timeline.leadIn else { return }
+        seek(to: time)
+        if let triggered = timeline.triggerCamera, group?.video(for: triggered) != nil { select(triggered) }
+    }
+
+    func pause() {
+        isPlaying = false
+        freezePlayers()
+    }
+
+    func resume() {
+        guard !ended else { return }
+        isPlaying = true
+        tick()
+    }
+
+    func togglePlay() {
+        if isPlaying { pause(); return }
+        if ended { seek(to: 0) }
+        resume()
+    }
+
+    func retry(_ camera: Camera) {
+        guard let video = group?.video(for: camera), !loading.contains(camera) else { return }
+        loading.insert(camera)
+        failed.remove(camera)
+        tiles[camera] = .buffering
+        let revision = generation
+        let source = source
+        Task { [weak self] in
+            let plan = try? await source.playbackPlan(for: video, quality: .original)
+            guard let self, revision == self.generation else { return }
+            self.loading.remove(camera)
+            if let plan { self.install(plan.initial, for: camera) }
+            else { self.failed.insert(camera) }
+            self.updateTiles()
+        }
+    }
+
+    func exportModel() -> ExportModel? {
+        guard let video else { return nil }
+        if let export, export.video == video, export.quality == quality { return export }
+        let export = ExportModel(source: source, event: event, video: video, quality: quality)
+        self.export = export
+        return export
+    }
 
     func retryTelemetry() {
-        guard let video else { return }
-        loadTelemetry(for: video, generation: generation)
-    }
-
-    private func loadTelemetry(for video: ClipVideo, generation myGeneration: Int) {
         telemetryTask?.cancel()
-        telemetry = .loading
         sample = nil
+        guard let video, !event.isRealSample else { telemetry = .none; return }
+        telemetry = .loading
         let source = source
         telemetryTask = Task { [weak self] in
             do {
-                let outcome = try await source.telemetry(for: video)
-                guard let self, myGeneration == self.generation, !Task.isCancelled else { return }
-                switch outcome {
+                let result = try await source.telemetry(for: video)
+                guard let self, !Task.isCancelled, self.video == video else { return }
+                switch result {
                 case .none: self.telemetry = .none
                 case .track(let track): self.telemetry = .loaded(track)
                 }
+                self.refreshSample()
             } catch {
-                guard let self, myGeneration == self.generation, !Task.isCancelled else { return }
+                guard let self, !Task.isCancelled, self.video == video else { return }
                 self.telemetry = .unavailable
             }
         }
     }
 
-    // MARK: Player events
+    private func load(_ position: EventTimeline.Position) {
+        generation += 1
+        let revision = generation
+        loadTask?.cancel()
+        upgradeTask?.cancel()
+        freezePlayers()
+        pendingSeeks.removeAll()
+        failed.removeAll()
+        actualQuality.removeAll()
+        waitingForQuality = nil
+        unavailableQuality = nil
+        for player in players.values { player.replaceCurrentItem(with: nil) }
+        groupIndex = position.segment.index
+        currentTime = position.time
+        let videos = group?.videos ?? []
+        loading = Set(videos.map(\.camera))
+        retryTelemetry()
+        updateAudio()
+        updateTiles()
 
-    private func observePlayer() {
-        timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
-            Task { @MainActor in self?.readTransportState() }
-        }
-        timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main
-        ) { [weak self] time in
-            let seconds = time.seconds
-            Task { @MainActor in self?.tick(seconds) }
-        }
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main
-        ) { [weak self] note in
-            guard let item = note.object as? AVPlayerItem else { return }
-            Task { @MainActor in self?.didEnd(item) }
-        }
-    }
-
-    private func observe(_ item: AVPlayerItem) {
-        statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            let status = item.status
-            let error = item.error
-            Task { @MainActor in self?.read(status: status, error: error) }
-        }
-        itemObservation = item.observe(\.presentationSize, options: [.new]) { [weak self] item, _ in
-            let size = item.presentationSize
-            Task { @MainActor in
-                guard let self, size.width > 0, size.height > 0 else { return }
-                self.videoSize = size
+        let source = source
+        let selected = camera
+        let preferred = quality
+        loadTask = Task { [weak self] in
+            await withTaskGroup(of: (Camera, PlaybackPlan?).self) { tasks in
+                for video in videos {
+                    tasks.addTask {
+                        let requested: Quality = video.camera == selected ? preferred : .original
+                        return (video.camera, try? await source.playbackPlan(for: video, quality: requested))
+                    }
+                }
+                for await (camera, plan) in tasks {
+                    guard let self, self.generation == revision, !Task.isCancelled else { continue }
+                    self.loading.remove(camera)
+                    guard let plan else { self.failed.insert(camera); continue }
+                    self.install(plan.initial, for: camera)
+                    if plan.initial.quality != plan.requested {
+                        self.follow(plan, for: camera, generation: revision)
+                    }
+                }
             }
         }
     }
 
-    private func read(status: AVPlayerItem.Status, error: Error?) {
-        if status == .failed, let error, problem == nil {
-            problem = Self.problem(for: error)
-            isPlaying = false
-            isBuffering = false
+    private func follow(_ plan: PlaybackPlan, for camera: Camera, generation: Int) {
+        waitingForQuality = camera
+        upgradeTask = Task { [weak self] in
+            for await upgrade in plan.upgrades {
+                guard let self, !Task.isCancelled, self.generation == generation else { return }
+                switch upgrade {
+                case .preparing: break
+                case .ready(let asset):
+                    self.waitingForQuality = nil
+                    self.install(asset, for: camera)
+                case .unavailable:
+                    self.waitingForQuality = nil
+                    self.unavailableQuality = camera
+                }
+            }
         }
     }
 
-    private func readTransportState() {
-        isPlaying = player.timeControlStatus == .playing
-        isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+    private func install(_ asset: PlaybackAsset, for camera: Camera) {
+        guard let player = players[camera] else { return }
+        if leader == camera { freezePlayers() }
+        player.pause()
+        joined.remove(camera)
+        let assetURL = AVURLAsset(url: asset.url, options: ["AVURLAssetHTTPHeaderFieldsKey": asset.headers])
+        player.replaceCurrentItem(with: AVPlayerItem(asset: assetURL))
+        actualQuality[camera] = asset.quality
+        positionPlayer(camera)
     }
 
-    private func tick(_ seconds: TimeInterval) {
-        guard seconds.isFinite else { return }
-        currentTime = seconds
-        sample = telemetry.track?.sample(at: seconds)
-    }
-
-    private func didEnd(_ item: AVPlayerItem) {
-        guard item === player.currentItem else { return }
-        ended = true
-        isPlaying = false
-        // Minutes that really follow each other play on; a gap in the recording stops here.
-        if let group, event.groups.indices.contains(groupIndex + 1),
-           abs(event.groups[groupIndex + 1].start.timeIntervalSince(group.start) - 60) < 0.5,
-           event.groups[groupIndex + 1].video(for: camera) != nil {
-            ended = false
-            groupIndex += 1
-            Task { await load(startAt: 0, autoplay: true) }
+    private func positionPlayer(_ camera: Camera) {
+        guard let player = players[camera], let item = player.currentItem else { return }
+        let stamp = UUID()
+        item.cancelPendingSeeks()
+        pendingSeeks[camera] = nil
+        let time = min(localTime, length(for: camera).map { max(0, $0 - 0.05) } ?? localTime)
+        guard abs(player.currentTime().seconds - time) > 0.01 || time > 0 else { return }
+        pendingSeeks[camera] = stamp
+        player.seek(to: CMTime(seconds: time, preferredTimescale: 600), toleranceBefore: .zero,
+                    toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.pendingSeeks[camera] == stamp else { return }
+                self.pendingSeeks[camera] = nil
+            }
         }
+    }
+
+    private func freezePlayers() {
+        for player in players.values { player.pause() }
+        leader = nil
+        joined.removeAll()
+    }
+
+    private func updateAudio() {
+        for (angle, player) in players { player.isMuted = angle != camera }
+    }
+
+    private func length(for camera: Camera) -> TimeInterval? {
+        EventTimeline.validLength(players[camera]?.currentItem?.duration.seconds)
+            ?? EventTimeline.validLength(group?.video(for: camera)?.duration)
+    }
+
+    private func tick() {
+        guard segment != nil else { return }
+        if measured[groupIndex] == nil, let videos = group?.videos, !videos.isEmpty {
+            let actual = videos.compactMap { EventTimeline.validLength(players[$0.camera]?.currentItem?.duration.seconds) }
+            if actual.count == videos.count, let longest = actual.max() {
+                measured[groupIndex] = longest
+                timeline = EventTimeline(event: event, measured: measured)
+            }
+        }
+        guard let segment else { return }
+        if isPlaying, let leader, let clock = players[leader], joined.contains(leader),
+           clock.currentItem?.status == .readyToPlay {
+            let seconds = clock.currentTime().seconds
+            if seconds.isFinite {
+                currentTime = min(segment.range.upperBound, max(currentTime, segment.start + seconds))
+            }
+        }
+        let ready = stageCameras.filter { angle in
+            players[angle]?.currentItem?.status == .readyToPlay && pendingSeeks[angle] == nil
+                && (length(for: angle) ?? .infinity) > localTime + 0.025
+        }
+        if isPlaying, localTime >= segment.duration - 0.025 {
+            advance(from: segment.index)
+            return
+        }
+        if isPlaying {
+            if leader.map(ready.contains) != true {
+                freezePlayers()
+                leader = ready.max { (length(for: $0) ?? 0) < (length(for: $1) ?? 0) }
+            }
+            if let leader, let clock = players[leader] {
+                let stalled = joined.contains(leader) && clock.timeControlStatus != .playing
+                if stalled {
+                    freezePlayers()
+                    self.leader = leader
+                }
+                if clock.currentItem?.isPlaybackBufferEmpty == false {
+                    synchronize(ready, leader: leader)
+                }
+            } else if loading.isEmpty, pendingSeeks.isEmpty, let videos = group?.videos {
+                let playable = videos.filter { players[$0.camera]?.currentItem?.status == .readyToPlay }
+                let failedCount = videos.count { failed.contains($0.camera) || players[$0.camera]?.currentItem?.status == .failed }
+                if !playable.isEmpty, playable.count + failedCount == videos.count,
+                   playable.allSatisfy({ (length(for: $0.camera) ?? .infinity) <= localTime + 0.025 }) {
+                    advance(from: segment.index)
+                    return
+                }
+                if failedCount == videos.count { pause() }
+            }
+        }
+        updateTiles()
+        refreshSample()
+    }
+
+    private func synchronize(_ ready: [Camera], leader: Camera) {
+        let now = CMClockGetTime(CMClockGetHostTimeClock())
+        let hostTime = CMTimeAdd(now, CMTime(seconds: 0.06, preferredTimescale: 600))
+        let starting = !joined.contains(leader)
+        let target = localTime + (starting ? 0 : 0.06 * Double(rate))
+        let correct = now.seconds - lastCorrection > 0.8
+        for angle in ready {
+            guard let player = players[angle], player.currentItem?.isPlaybackBufferEmpty == false else { continue }
+            let outOfSync = correct && angle != leader && abs(player.currentTime().seconds - localTime) > 0.3
+            if !joined.contains(angle) || outOfSync || (angle != leader && player.rate == 0) {
+                player.setRate(rate, time: CMTime(seconds: target, preferredTimescale: 600), atHostTime: hostTime)
+                joined.insert(angle)
+            }
+        }
+        if correct { lastCorrection = now.seconds }
+    }
+
+    private func advance(from index: Int) {
+        if let next = timeline.segments.first(where: { $0.index > index }) {
+            load(.init(segment: next, time: next.start))
+        } else {
+            currentTime = timeline.duration
+            ended = true
+            pause()
+            refreshSample()
+        }
+    }
+
+    private func updateTiles() {
+        let next = Dictionary(uniqueKeysWithValues: stageCameras.map { angle -> (Camera, Tile) in
+            guard group?.video(for: angle) != nil else { return (angle, .missing) }
+            let item = players[angle]?.currentItem
+            if loading.contains(angle) { return (angle, .buffering) }
+            if failed.contains(angle) || item?.status == .failed { return (angle, .failed) }
+            if let length = length(for: angle), localTime > length + 0.05 { return (angle, .missing) }
+            if item?.status != .readyToPlay || pendingSeeks[angle] != nil || item?.isPlaybackBufferEmpty == true
+                || (isPlaying && abs((players[angle]?.currentTime().seconds ?? 0) - localTime) > 0.4) {
+                return (angle, .buffering)
+            }
+            return (angle, .ready)
+        })
+        if next != tiles { tiles = next }
+    }
+
+    private func refreshSample() {
+        sample = telemetry.track?.sample(at: localTime)
     }
 }

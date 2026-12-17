@@ -46,6 +46,9 @@ extension Color {
     static let errorToken = Color(light: 0xBA1A1A, dark: 0xFFB4AB)
     /// Behind footage, the same in both appearances.
     static let videoCanvas = Color(light: 0x000000, dark: 0x000000)
+    static let tilePlaceholder = Color(light: 0x141416, dark: 0x141416)
+    static let triggerAccent = Color(light: 0xD92D20, dark: 0xFF5A5F)
+    static let triggerFill = Color(light: 0xFEE4E2, dark: 0x3D1517)
     /// Only playback controls and the demo tag on footage: black at 72%.
     static let videoOverlay = Color.black.opacity(0.72)
 }

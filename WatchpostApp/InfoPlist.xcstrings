@@ -22,6 +22,17 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "岗哨仅在你选择保存时，将导出的视频写入系统相册。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
